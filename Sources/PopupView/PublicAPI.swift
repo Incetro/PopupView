@@ -104,6 +104,7 @@ extension Popup {
         case leftSlide
         case rightSlide
         case centerScale
+        case fade
         case none
     }
 

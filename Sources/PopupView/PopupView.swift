@@ -126,6 +126,7 @@ public struct Popup<PopupContent: View>: ViewModifier {
     /// Variables used to control what is animated and what is not
     @State var actualCurrentOffset = CGPoint.pointFarAwayFromScreen
     @State var actualScale = 1.0
+    @State private var actualOpacity: Double = 0
 #if os(iOS)
     @State private var isLandscape: Bool = UIDevice.current.orientation.isLandscape
 #endif
@@ -245,7 +246,7 @@ public struct Popup<PopupContent: View>: ViewModifier {
             return CGPoint(x: -screenWidth, y: displayedOffsetY)
         case .rightSlide:
             return CGPoint(x: screenWidth, y: displayedOffsetY)
-        case .centerScale, .none:
+        case .centerScale, .none, .fade:
             return CGPoint(x: displayedOffsetX, y: displayedOffsetY)
         }
     }
@@ -424,6 +425,7 @@ public struct Popup<PopupContent: View>: ViewModifier {
                 }
                 .frameGetter($sheetContentRect)
                 .position(x: sheetContentRect.width/2 + actualCurrentOffset.x, y: sheetContentRect.height/2 + actualCurrentOffset.y)
+                .opacity((calculatedAppearFrom == .fade || calculatedDisappearTo == .fade) ? actualOpacity : 1)
 
                 .onChange(of: shouldShowContent.wrappedValue) { newValue in
                     if actualCurrentOffset == CGPoint.pointFarAwayFromScreen { // don't animate initial positioning outside the screen
@@ -546,8 +548,14 @@ public struct Popup<PopupContent: View>: ViewModifier {
     }
 
     func changeParamsWithAnimation(_ isDisplayAnimation: Bool) {
-        self.actualCurrentOffset = isDisplayAnimation ? CGPointMake(displayedOffsetX, displayedOffsetY) : hiddenOffset
-        self.actualScale = isDisplayAnimation ? displayedScale : hiddenScale
+        if calculatedAppearFrom == .fade || calculatedDisappearTo == .fade {
+            actualOpacity = isDisplayAnimation ? 1 : 0
+            actualCurrentOffset = CGPoint(x: displayedOffsetX, y: displayedOffsetY)
+            actualScale = 1
+        } else {
+            actualCurrentOffset = isDisplayAnimation ? CGPoint(x: displayedOffsetX, y: displayedOffsetY) : hiddenOffset
+            actualScale = isDisplayAnimation ? displayedScale : hiddenScale
+        }
     }
 
 #if !os(tvOS)
@@ -573,7 +581,7 @@ public struct Popup<PopupContent: View>: ViewModifier {
             if dragState.translation.width > 0 {
                 return CGSize(width: dragState.translation.width, height: 0)
             }
-        case .centerScale, .none:
+        case .centerScale, .none, .fade:
             return .zero
         }
         return .zero
@@ -620,7 +628,7 @@ public struct Popup<PopupContent: View>: ViewModifier {
             if drag.translation.width > referenceX {
                 shouldDismiss = true
             }
-        case .centerScale, .none:
+        case .centerScale, .none, .fade:
             break
         }
 
